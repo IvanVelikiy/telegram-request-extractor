@@ -1,0 +1,336 @@
+{
+  "name": "Telegram Request Extractor",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f18e2324-69fb-4187-baaf-3a31302e6f1c",
+      "name": "Telegram Trigger",
+      "credentials": {
+        "telegramApi": {
+          "id": "sDIS3Ii0PSf8QMvr",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"claude-sonnet-5-5\",\n  \"max_tokens\": 400,\n  \"system\": \"Витягни з повідомлення поля і відповідай ТІЛЬКИ JSON без пояснень: {\\\"name\\\": \\\"...\\\", \\\"company\\\": \\\"...\\\", \\\"need\\\": \\\"...\\\", \\\"urgency\\\": \\\"low|medium|high\\\"}. Якщо поля немає, став null.\",\n  \"messages\": [{\"role\": \"user\", \"content\": {{ JSON.stringify($json.message.text) }} }]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "bbe20917-38af-4115-9305-1e6f648fb1c9",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ABI2dJwjuVMYhwdv",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content[0].text;\nconst clean = raw.replace(/```json|```/g, '').trim();\nlet data = {};\ntry { data = JSON.parse(clean); } catch (e) { data = {}; }\n\nreturn [{\n  json: {\n    name: data.name,\n    company: data.company,\n    need: data.need,\n    urgency: data.urgency,\n    original: $('Telegram Trigger').first().json.message.text\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "da65e580-a7f4-4337-bc6f-66f136159c51",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "authentication": "airtableOAuth2Api",
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appwaCUqm8zpKG24B",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appwaCUqm8zpKG24B"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblQdCkvWpur7zwQG",
+          "mode": "list",
+          "cachedResultName": "Requests",
+          "cachedResultUrl": "https://airtable.com/appwaCUqm8zpKG24B/tblQdCkvWpur7zwQG"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Company": "={{ $json.company }}",
+            "Need": "={{ $json.need }}",
+            "Urgency": "={{ $json.urgency }}",
+            "Original": "={{ $json.original }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Need",
+              "displayName": "Need",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Urgency",
+              "displayName": "Urgency",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Original",
+              "displayName": "Original",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        16
+      ],
+      "id": "84c536cf-c0d4-4ef5-84d5-39a087714011",
+      "name": "Create a record",
+      "credentials": {
+        "airtableOAuth2Api": {
+          "id": "vUogWlChUyXFoMeO",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "=✅ Заявку збережено Ім'я: {{ $('Code in JavaScript').first().json.name }} Компанія: {{ $('Code in JavaScript').first().json.company }} Потреба: {{ $('Code in JavaScript').first().json.need }} Терміновість: {{ $('Code in JavaScript').first().json.urgency }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1088,
+        -16
+      ],
+      "id": "5696059c-a4a5-4238-8e87-56c0da322624",
+      "name": "Send a text message",
+      "credentials": {
+        "telegramApi": {
+          "id": "sDIS3Ii0PSf8QMvr",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b13168a0-375d-4801-8aad-994efdd41cd0",
+              "leftValue": "={{ !!($json.name || $json.company || $json.need) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        592,
+        160
+      ],
+      "id": "2e0a53ad-b591-4175-a3df-71da86007231",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "text": "⚠️ Не вдалося розпізнати заявку. Напишіть, будь ласка, ім'я, компанію і що потрібно.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        816,
+        256
+      ],
+      "id": "7b68dc86-e9bc-4c85-be0f-b46044e939ac",
+      "name": "Send a text message1",
+      "credentials": {
+        "telegramApi": {
+          "id": "sDIS3Ii0PSf8QMvr",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a record": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create a record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f80b158e-597a-4997-b4f6-df1a5d693e02",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "073796df28225ee867a81bb6aa2acba416dd7e3ff682c155e77226a2be9ca850"
+  },
+  "nodeGroups": [],
+  "id": "shMSaZVjJZOoOiV3",
+  "tags": []
+}
